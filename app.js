@@ -40,6 +40,7 @@ function defaultState() {
   const today = dayKey(new Date());
   return {
     version: 1,
+    resetV1: true,
     setupDone: false,
     userName: 'Alicia',
     subjects,
@@ -72,7 +73,7 @@ function load() {
     if (raw) {
       const s = JSON.parse(raw);
       const d = defaultState();
-      return { ...d, ...s, penalties: s.penalties || [], settings: { ...d.settings, ...(s.settings || {}) } };
+      return { ...d, ...s, resetV1: !!s.resetV1, penalties: s.penalties || [], settings: { ...d.settings, ...(s.settings || {}) } };
     }
   } catch (e) { console.warn(e); }
   return defaultState();
@@ -223,8 +224,8 @@ function settle() {
   for (const g of state.goals) {
     if (g.evalFrom === undefined) initTracking(g);
     if (g.kind !== 'deadline' && g.passMonth !== mk) {
-      const n = Math.max(0, monthsBetween(g.passMonth, mk));
-      g.passes = (g.passes || 0) + n; g.passMonth = mk; newPasses += n;
+      const n = monthsBetween(g.passMonth, mk);
+      if (n > 0) { g.passes = (g.passes || 0) + n; g.passMonth = mk; newPasses += n; }
     }
     if (g.kind === 'daily') {
       const today = startOfDay(now);
@@ -241,6 +242,16 @@ function settle() {
   }
   if (newPasses) events.unshift({ t: 'newmonth', n: newPasses });
   return events;
+}
+// Pone a cero monedas, historial, rachas y pases, manteniendo asignaturas, objetivos y recompensas
+function resetProgress() {
+  state.sessions = []; state.purchases = []; state.penalties = []; state.awards = []; state.exchanges = []; state.active = null;
+  const now = new Date();
+  for (const g of state.goals) {
+    initTracking(g); g.best = 0;
+    if (now < new Date(2026, 11, 1) && g.kind !== 'deadline') g.passMonth = '2026-12'; // empieza en diciembre con 1 pase
+  }
+  state.resetV1 = true; save();
 }
 function runSettle() {
   const ev = settle();
@@ -946,6 +957,7 @@ function renderSettings() {
     ${item('export', '💾', '#7CC4F8', 'Exportar copia', `Descarga un archivo con todo (${n} sesiones)`)}
     ${item('import', '📂', '#B9A4F7', 'Importar copia', 'Restaura desde un archivo (por ejemplo, para pasarlo al Mac)')}
     ${item('redoSetup', '✨', '#D4EE6A', 'Volver a la preparación', 'Repasar asignaturas y recompensas paso a paso')}
+    ${item('resetProgress', '🔄', '#FFE69A', 'Empezar de cero (mantener configuración)', 'Pone a 0 monedas, horas, rachas y pases. Mantiene asignaturas, objetivos y recompensas')}
     ${item('reset', '🗑️', '#FFD5CF', 'Borrar todo', 'Empieza de cero (no se puede deshacer)')}
     <input type="file" id="importFile" accept="application/json,.json" hidden>
     <p class="muted small" style="margin:10px 4px">Tus datos se guardan solo en este dispositivo y navegador. Nadie más puede verlos.</p>
@@ -1066,6 +1078,7 @@ document.addEventListener('click', e => {
     // settings
     case 'graceStep': state.settings.grace = Math.max(0, Math.min(600, state.settings.grace + Number(v))); save(); render(); break;
     case 'export': exportData(); break;
+    case 'resetProgress': confirmModal('¿Empezar de cero?', 'Se borrarán las horas registradas, las monedas, los movimientos, las rachas y los pases. Tus asignaturas, objetivos y recompensas se quedan igual.', 'Empezar de cero', () => { resetProgress(); go('home'); toast('¡A empezar con buen pie! 🚀'); }); break;
     case 'import': $('#importFile').click(); break;
     case 'reset': confirmModal('¿Borrar todo?', 'Se borrarán todas tus sesiones, monedas, objetivos y recompensas de este dispositivo. Te recomiendo exportar una copia antes.', 'Borrar todo', () => { localStorage.removeItem(KEY); state = defaultState(); ui.setupStep = 0; render(); }); break;
   }
@@ -1113,6 +1126,7 @@ setInterval(() => { const k = dayKey(new Date()); if (k !== lastSettleDay) { las
 /* ---------------- Arranque ---------------- */
 checkReturn();
 if (state.active && state.active.runningSince) keepAwake(true);
+if (!state.resetV1) resetProgress();
 runSettle();
 render();
 checkAwards();
