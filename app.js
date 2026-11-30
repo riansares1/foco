@@ -574,7 +574,7 @@ function startFocus() {
   const s = subj(ui.focusSubject); if (!s) return;
   state.active = { subjectId: s.id, categoryId: ui.focusCategory || null, startedAt: Date.now(), accumulatedMs: 0, runningSince: Date.now(), strict: state.settings.strict, breaks: 0, hiddenAt: null };
   state.lastSubjectId = s.id;
-  save(); keepAwake(true); render();
+  save(); keepAwake(true); render(); window.scrollTo(0, 0);
 }
 function pauseFocus(at = Date.now()) {
   const a = state.active; if (!a || !a.runningSince) return;
