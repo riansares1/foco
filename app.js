@@ -479,9 +479,10 @@ function goalCard(g, withActions, faded = false) {
   return `<div class="goal-card ${pr.complete ? 'done' : ''}" style="background:${tint(s.color, .35)}${faded ? ';opacity:.55' : ''}">
     <div class="gm"><div class="tags"><span class="tag">${goalTag(g)}</span>${stk}${bonus}</div>
       <div class="gt">${esc(goalTitle(g))}</div><div class="gs">${sub}</div>
-      <div class="bar"><i style="width:${Math.round(pr.pct * 100)}%"></i></div>${dots}</div>
-    <div class="gb">${buddy(s.shape, s.color, pr.complete ? 'happy' : pr.done > 0 ? 'focus' : 'idle')}</div>
-    ${withActions ? `<div class="gx"><button class="mini-btn" data-act="editGoal" data-id="${g.id}" aria-label="Editar">${ICON.edit}</button><button class="mini-btn" data-act="delGoal" data-id="${g.id}" aria-label="Borrar">${ICON.trash}</button></div>` : ''}
+      <div class="bar"><i style="width:${Math.round(pr.pct * 100)}%"></i></div>${dots}
+      ${withActions ? `<div class="gx"><button class="mini-btn" data-act="editGoal" data-id="${g.id}" aria-label="Editar">${ICON.edit}</button><button class="mini-btn" data-act="delGoal" data-id="${g.id}" aria-label="Borrar">${ICON.trash}</button></div>` : ''}</div>
+    <div class="gb">${buddy(s.shape, s.color, pr.complete ? 'happy' : pr.done > 0 ? 'focus' : 'idle')}
+      <button class="goal-play ${state.active && state.active.subjectId === g.subjectId && (state.active.categoryId || null) === (g.categoryId || null) ? 'live' : ''}" data-act="startGoal" data-id="${g.id}" aria-label="Empezar foco">${ICON.play}</button></div>
   </div>`;
 }
 
@@ -1045,6 +1046,12 @@ document.addEventListener('click', e => {
     case 'pickCat': ui.focusCategory = id || null; render(); break;
     case 'toggleStrict': state.settings.strict = !state.settings.strict; save(); render(); break;
     case 'startFocus': startFocus(); break;
+    case 'startGoal': {
+      const g = state.goals.find(x => x.id === id); if (!g || !subj(g.subjectId)) break;
+      if (state.active) { go('focus'); if (state.active.subjectId !== g.subjectId) toast('Ya tienes un foco en marcha: termínalo primero'); break; }
+      ui.focusSubject = g.subjectId; ui.focusCategory = g.categoryId || null;
+      startFocus(); go('focus'); break;
+    }
     case 'pause': pauseFocus(); render(); break;
     case 'resume': resumeFocus(); render(); break;
     case 'resumeClose': closeModal(); resumeFocus(); render(); break;
